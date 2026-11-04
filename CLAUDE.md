@@ -23,6 +23,11 @@ for TV (`androidx.tv:tv-material`), LibVLC for Android (`org.videolan.android:li
   Port changes across when one side changes.
 - Stereo mode is a LibVLC start-up option (`--stereo-mode`) because the Android bindings have no `setChannel`;
   changing it rebuilds LibVLC and the player.
+- The app places the video, not LibVLC's `VLCVideoLayout`/VideoHelper: `PlayerController` attaches `VideoView`'s
+  surfaces through `IVLCVout.attachViews(listener)`, and `PlayerScreen` gives the view the picture's shape
+  (`PlayerUi.videoAspect`: the file's video track first, the video output second). VideoHelper sizes the surface
+  from what the decoder reports, which on Amlogic boxes (the Xiaomi test box) zoomed films and lost their black
+  bars, as in vlc-android issue 2423. Logcat tag `MorphPlayerTV` logs both sizes.
 - Storage: media permissions show only video/audio; subtitle files need `MANAGE_EXTERNAL_STORAGE`, which many
   TV builds can only grant via adb (`Storage.adbGrantCommand`).
 - tv-material components (`Surface`, `ListItem`, `Button`, `IconButton`) for anything focusable; foundation

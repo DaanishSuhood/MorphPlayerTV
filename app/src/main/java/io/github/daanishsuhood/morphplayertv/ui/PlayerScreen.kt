@@ -1,7 +1,6 @@
 package io.github.daanishsuhood.morphplayertv.ui
 
 import android.os.SystemClock
-import android.view.ViewGroup
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -11,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -70,11 +70,11 @@ import io.github.daanishsuhood.morphplayertv.data.formatTime
 import io.github.daanishsuhood.morphplayertv.player.PlayerController
 import io.github.daanishsuhood.morphplayertv.player.PlayerUi
 import io.github.daanishsuhood.morphplayertv.player.Repeat
+import io.github.daanishsuhood.morphplayertv.player.VideoView
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.android.awaitFrame
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import org.videolan.libvlc.util.VLCVideoLayout
 import kotlin.math.abs
 
 private enum class PanelPage(val title: String) {
@@ -261,21 +261,18 @@ fun PlayerScreen(onExit: () -> Unit) {
                 }
             },
     ) {
-        var layout by remember { mutableStateOf<VLCVideoLayout?>(null) }
-        AndroidView(
-            factory = { context ->
-                VLCVideoLayout(context).also {
-                    // The remote's keys belong to the Compose layers above, never to the video view.
-                    it.isFocusable = false
-                    it.descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
-                    layout = it
-                }
-            },
-            update = { it.keepScreenOn = ui.playing },
-            modifier = Modifier.fillMaxSize(),
-        )
-        DisposableEffect(layout) {
-            val current = layout
+        var videoView by remember { mutableStateOf<VideoView?>(null) }
+        // The video gets the picture's shape, centred, so a film keeps its black bars. Until the shape is
+        // known (and for music) it fills the screen.
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            AndroidView(
+                factory = { context -> VideoView(context).also { videoView = it } },
+                update = { it.keepScreenOn = ui.playing },
+                modifier = ui.videoAspect?.let { Modifier.aspectRatio(it) } ?: Modifier.fillMaxSize(),
+            )
+        }
+        DisposableEffect(videoView) {
+            val current = videoView
             current?.let(controller::attach)
             onDispose { current?.let(controller::detach) }
         }

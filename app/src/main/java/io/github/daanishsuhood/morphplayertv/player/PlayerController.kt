@@ -4,6 +4,8 @@ import android.content.Context
 import android.net.Uri
 import android.os.ParcelFileDescriptor
 import android.provider.OpenableColumns
+import android.util.Log
+import android.view.View
 import io.github.daanishsuhood.morphplayertv.data.AppState
 import io.github.daanishsuhood.morphplayertv.data.MediaFiles
 import io.github.daanishsuhood.morphplayertv.data.Playlists
@@ -25,7 +27,6 @@ import org.videolan.libvlc.LibVLC
 import org.videolan.libvlc.Media
 import org.videolan.libvlc.MediaPlayer
 import org.videolan.libvlc.interfaces.IMedia
-import org.videolan.libvlc.util.VLCVideoLayout
 import java.io.File
 import java.io.IOException
 import java.util.Locale
@@ -81,6 +82,8 @@ data class PlayerUi(
     val audioTrack: Int = -1,
     val subtitleTracks: List<TrackOption> = emptyList(),
     val subtitleTrack: Int = -1,
+    /** The picture's shape (width / height, as shown), once known: the screen sizes the video to it. */
+    val videoAspect: Float? = null,
     /** Set when the file started where it was left, for the "Start over" button. */
     val resumedAtMs: Long? = null,
     val error: String? = null,
@@ -118,13 +121,16 @@ class PlayerController(
         private const val RESUME_MIN_LENGTH_MS = 3 * 60_000L
         private const val RESUME_MARGIN_MS = 30_000L
         private const val SAVE_EVERY_MS = 15_000L
+        private const val TAG = "MorphPlayerTV"
     }
 
     private lateinit var libVlc: LibVLC
     private lateinit var player: MediaPlayer
 
-    private var videoLayout: VLCVideoLayout? = null
-    private var viewsAttached = false
+    private var videoView: VideoView? = null
+    /** The shape the video output reports, used when the file's own video track doesn't give one. */
+    private var voutAspect: Float? = null
+    private val windowSizeListener = View.OnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> sendWindowSize() }
     private var pendingStart: (() -> Unit)? = null
 
     private val _ui = MutableStateFlow(PlayerUi())
@@ -162,17 +168,15 @@ class PlayerController(
         player = MediaPlayer(libVlc)
         player.setEventListener(MediaPlayer.EventListener { onEvent(it) })
         player.setAudioDigitalOutputEnabled(state.passthrough)
-        viewsAttached = false
         attachViewsIfReady()
     }
 
     // ---------- Video surface ----------
 
-    fun attach(layout: VLCVideoLayout) {
-        if (videoLayout !== layout) {
-            if (viewsAttached) player.detachViews()
-            viewsAttached = false
-            videoLayout = layout
+    fun attach(view: VideoView) {
+        if (videoView !== view) {
+            detachViews()
+            videoView = view
         }
         attachViewsIfReady()
         pendingStart?.let {
@@ -181,18 +185,79 @@ class PlayerController(
         }
     }
 
-    fun detach(layout: VLCVideoLayout) {
-        if (videoLayout !== layout) return
-        if (viewsAttached) player.detachViews()
-        viewsAttached = false
-        videoLayout = null
+    fun detach(view: VideoView) {
+        if (videoView !== view) return
+        detachViews()
+        videoView = null
     }
 
+    /**
+     * Hands LibVLC the surfaces. Passing a layout listener tells LibVLC that this app places the video (as Kodi
+     * does) instead of LibVLC's VideoHelper: see [VideoView] for why.
+     */
     private fun attachViewsIfReady() {
-        val layout = videoLayout ?: return
-        if (viewsAttached) return
-        player.attachViews(layout, null, true, false)
-        viewsAttached = true
+        val view = videoView ?: return
+        val vout = player.vlcVout
+        if (vout.areViewsAttached()) return
+        vout.setVideoView(view.video)
+        vout.setSubtitlesView(view.subtitles)
+        vout.attachViews { _, width, height, visibleWidth, visibleHeight, sarNum, sarDen ->
+            onVideoLayout(width, height, visibleWidth, visibleHeight, sarNum, sarDen)
+        }
+        view.addOnLayoutChangeListener(windowSizeListener)
+        sendWindowSize()
+        player.setVideoTrackEnabled(true)
+    }
+
+    private fun detachViews() {
+        videoView?.removeOnLayoutChangeListener(windowSizeListener)
+        val vout = player.vlcVout
+        if (vout.areViewsAttached()) {
+            player.setVideoTrackEnabled(false)
+            vout.detachViews()
+        }
+    }
+
+    /** LibVLC needs the surface's size to fit the picture and the subtitles into it. */
+    private fun sendWindowSize() {
+        val view = videoView ?: return
+        if (view.width > 0 && view.height > 0 && player.vlcVout.areViewsAttached()) {
+            player.vlcVout.setWindowSize(view.width, view.height)
+        }
+    }
+
+    private fun onVideoLayout(width: Int, height: Int, visibleWidth: Int, visibleHeight: Int, sarNum: Int, sarDen: Int) {
+        Log.i(TAG, "Video output: ${width}x$height, visible ${visibleWidth}x$visibleHeight, pixel shape $sarNum:$sarDen")
+        voutAspect = aspectOf(visibleWidth, visibleHeight, sarNum, sarDen)
+        refreshVideoAspect()
+    }
+
+    /**
+     * The picture's shape. The file's video track (what the container says) comes first: some boxes' hardware
+     * decoders report a padded or wrong size to the video output, which is how films lost their black bars.
+     */
+    private fun refreshVideoAspect() {
+        val track = player.currentVideoTrack
+        val trackAspect = track?.let {
+            val turned = it.orientation == IMedia.VideoTrack.Orientation.LeftBottom ||
+                it.orientation == IMedia.VideoTrack.Orientation.RightTop ||
+                it.orientation == IMedia.VideoTrack.Orientation.LeftTop ||
+                it.orientation == IMedia.VideoTrack.Orientation.RightBottom
+            val aspect = aspectOf(it.width, it.height, it.sarNum, it.sarDen)
+            if (turned && aspect != null) 1f / aspect else aspect
+        }
+        val aspect = trackAspect ?: voutAspect
+        if (aspect != _ui.value.videoAspect) {
+            if (track != null) Log.i(TAG, "Video track: ${track.width}x${track.height}, pixel shape ${track.sarNum}:${track.sarDen}, orientation ${track.orientation}")
+            Log.i(TAG, "Video shape: $aspect (track $trackAspect, output $voutAspect)")
+            _ui.update { it.copy(videoAspect = aspect) }
+        }
+    }
+
+    private fun aspectOf(width: Int, height: Int, sarNum: Int, sarDen: Int): Float? {
+        if (width <= 0 || height <= 0) return null
+        val pixel = if (sarNum > 0 && sarDen > 0) sarNum.toFloat() / sarDen else 1f
+        return width * pixel / height
     }
 
     /** The app went to the background: pause, and let go of the surface Android is about to destroy. */
@@ -201,8 +266,7 @@ class PlayerController(
         state.save()
         resumeAfterForeground = player.isPlaying
         if (resumeAfterForeground) player.pause()
-        if (viewsAttached) player.detachViews()
-        viewsAttached = false
+        detachViews()
     }
 
     fun onForeground() {
@@ -286,7 +350,7 @@ class PlayerController(
 
     private fun startItem(item: PlayItem, recordHistory: Boolean = true, startAtMs: Long? = null) {
         // Video needs the surface: wait for the player screen to hand it over.
-        if (videoLayout == null) {
+        if (videoView == null) {
             pendingStart = { startItem(item, recordHistory, startAtMs) }
             _ui.update { it.copy(hasItem = true, title = item.title, loading = true) }
             return
@@ -295,6 +359,7 @@ class PlayerController(
         if (current != null && current !== item) rememberPosition()
         current = item
         started = false
+        voutAspect = null
         if (recordHistory) {
             history += item
             if (history.size > 1000) history.removeAt(0)
@@ -343,6 +408,7 @@ class PlayerController(
                 rate = rate,
                 shuffle = shuffle,
                 repeat = repeat,
+                videoAspect = null,
                 audioTracks = emptyList(),
                 subtitleTracks = emptyList(),
                 resumedAtMs = resumedAt,
@@ -380,6 +446,7 @@ class PlayerController(
                 if (player.rate != rate) player.rate = rate
                 _ui.update { it.copy(playing = true, buffering = false, seekable = player.isSeekable) }
                 refreshTracks()
+                refreshVideoAspect()
                 subtitlesPendingFor?.let { item ->
                     subtitlesPendingFor = null
                     attachMatchingSubtitles(item)
@@ -405,7 +472,11 @@ class PlayerController(
             }
             MediaPlayer.Event.LengthChanged -> _ui.update { it.copy(lengthMs = event.lengthChanged) }
             MediaPlayer.Event.SeekableChanged -> _ui.update { it.copy(seekable = player.isSeekable) }
-            MediaPlayer.Event.ESAdded, MediaPlayer.Event.ESSelected -> refreshTracks()
+            MediaPlayer.Event.ESAdded, MediaPlayer.Event.ESSelected -> {
+                refreshTracks()
+                refreshVideoAspect()
+            }
+            MediaPlayer.Event.Vout -> refreshVideoAspect()
         }
     }
 
@@ -617,7 +688,7 @@ class PlayerController(
         val time = if (started) player.time else null
         rememberPosition()
         player.setEventListener(null)
-        if (viewsAttached) player.detachViews()
+        detachViews()
         player.release()
         libVlc.release()
         createEngine()

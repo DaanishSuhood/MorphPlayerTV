@@ -1,0 +1,34 @@
+# MorphPlayerTV
+
+Android TV version of desktop MorphPlayer (github.com/DaanishSuhood/MorphPlayer, C#/WPF). Kotlin, Jetpack Compose
+for TV (`androidx.tv:tv-material`), LibVLC for Android (`org.videolan.android:libvlc-all` 3.x). Single module `:app`.
+
+## Build
+
+- JDK: Android Studio's bundled one. In Git Bash: `export JAVA_HOME="/c/Program Files/Android/Android Studio/jbr"`.
+- `./gradlew assembleDebug` (debug adds x86_64 for the emulator); `.\publish.ps1` for a signed release.
+- compileSdk 37 (current AndroidX needs it), targetSdk 36, minSdk 24.
+- AGP 9 has built-in Kotlin: don't add the `org.jetbrains.kotlin.android` plugin, only `kotlin.plugin.compose`.
+- Release builds keep `-dontoptimize` in `proguard-rules.pro`: R8's optimiser breaks LibVLC's event callbacks
+  (no time/length/picture, though audio plays). Test release builds, not just debug, before publishing.
+
+## Decisions to keep
+
+- **MIT licence: no GPL dependencies.** That is why there is no YouTube/yt-dlp/NewPipeExtractor support.
+- Separate repo from desktop MorphPlayer: its updater reads "latest release" of its own repo.
+- Sideloaded only (no Play Store). Self-update downloads the release APK and refuses it unless the release's
+  `SHA256SUMS.txt` lists its hash. All releases must use the same signing key (`keystore.properties`, git-ignored).
+- Behaviour mirrors desktop MorphPlayer where it applies: resume rules (≥3 min long, not within 30 s of either
+  end), shuffle rounds, "previous" restarts after 3 s, speed list, stereo modes, `SubtitleFinder` rules.
+  Port changes across when one side changes.
+- Stereo mode is a LibVLC start-up option (`--stereo-mode`) because the Android bindings have no `setChannel`;
+  changing it rebuilds LibVLC and the player.
+- Storage: media permissions show only video/audio; subtitle files need `MANAGE_EXTERNAL_STORAGE`, which many
+  TV builds can only grant via adb (`Storage.adbGrantCommand`).
+- tv-material components (`Surface`, `ListItem`, `Button`, `IconButton`) for anything focusable; foundation
+  `LazyColumn`/`LazyRow` for lists. Every screen sets initial focus explicitly.
+
+## Style
+
+Comments and user-facing text are plain and explain why. Strings are inline (one language). Keep the README's
+tables in step with behaviour.

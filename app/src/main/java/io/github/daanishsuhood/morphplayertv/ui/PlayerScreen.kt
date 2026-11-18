@@ -61,8 +61,6 @@ import androidx.tv.material3.Button
 import androidx.tv.material3.Icon
 import androidx.tv.material3.IconButton
 import androidx.tv.material3.ListItem
-import androidx.tv.material3.RadioButton
-import androidx.tv.material3.Switch
 import androidx.tv.material3.Text
 import io.github.daanishsuhood.morphplayertv.MorphApp
 import io.github.daanishsuhood.morphplayertv.R
@@ -99,6 +97,12 @@ private class SeekState {
  */
 @Composable
 fun PlayerScreen(onExit: () -> Unit) {
+    // Light on dark over the video, whatever the theme.
+    OverVideoTheme { PlayerContent(onExit) }
+}
+
+@Composable
+private fun PlayerContent(onExit: () -> Unit) {
     val app = MorphApp.instance
     val controller = app.player
     val ui by controller.ui.collectAsState()
@@ -455,6 +459,8 @@ private fun PlayerButton(icon: Int, description: String, modifier: Modifier = Mo
 private fun SeekBar(timeMs: Long, lengthMs: Long, enabled: Boolean, onStep: (Long) -> Unit, modifier: Modifier) {
     var focused by remember { mutableStateOf(false) }
     val fraction = if (lengthMs > 0) (timeMs.toFloat() / lengthMs).coerceIn(0f, 1f) else 0f
+    val accent = Accent
+    val track = LocalPalette.current.track
     Canvas(
         modifier
             .height(28.dp)
@@ -475,11 +481,11 @@ private fun SeekBar(timeMs: Long, lengthMs: Long, enabled: Boolean, onStep: (Lon
             }
             .focusable(enabled),
     ) {
-        val track = (if (focused) 8.dp else 4.dp).toPx()
-        val y = (size.height - track) / 2
-        val radius = CornerRadius(track / 2, track / 2)
-        drawRoundRect(Color(0x55FFFFFF), topLeft = Offset(0f, y), size = Size(size.width, track), cornerRadius = radius)
-        drawRoundRect(Accent, topLeft = Offset(0f, y), size = Size(size.width * fraction, track), cornerRadius = radius)
+        val thickness = (if (focused) 8.dp else 4.dp).toPx()
+        val y = (size.height - thickness) / 2
+        val radius = CornerRadius(thickness / 2, thickness / 2)
+        drawRoundRect(track, topLeft = Offset(0f, y), size = Size(size.width, thickness), cornerRadius = radius)
+        drawRoundRect(accent, topLeft = Offset(0f, y), size = Size(size.width * fraction, thickness), cornerRadius = radius)
         if (focused) drawCircle(Color.White, radius = 9.dp.toPx(), center = Offset(size.width * fraction, size.height / 2))
     }
 }
@@ -537,7 +543,7 @@ private fun OptionsPanel(
         modifier
             .fillMaxHeight()
             .width(420.dp)
-            .background(Color(0xF21C1C1C))
+            .background(LocalPalette.current.panel.copy(alpha = 0.95f))
             .padding(horizontal = 20.dp, vertical = 27.dp),
     ) {
         Text(page.title, color = Fg, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(start = 12.dp, bottom = 12.dp))
@@ -548,8 +554,8 @@ private fun OptionsPanel(
                     onClick = row.action,
                     headlineContent = { Text(row.title, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     supportingContent = row.detail?.let { { Text(it, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis) } },
-                    leadingContent = row.selected?.let { { RadioButton(selected = it, onClick = null) } },
-                    trailingContent = row.toggle?.let { { Switch(checked = it, onCheckedChange = null) } },
+                    leadingContent = row.selected?.let { { MorphRadio(it) } },
+                    trailingContent = row.toggle?.let { { MorphSwitch(it) } },
                     modifier = if (index == focusIndex) Modifier.focusRequester(firstItem) else Modifier,
                 )
             }

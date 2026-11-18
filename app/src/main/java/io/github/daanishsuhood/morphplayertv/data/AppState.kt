@@ -1,6 +1,7 @@
 package io.github.daanishsuhood.morphplayertv.data
 
 import android.content.Context
+import io.github.daanishsuhood.morphplayertv.ui.Themes
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -19,7 +20,7 @@ data class SavedStream(val url: String, val title: String, val usedMs: Long)
 
 /**
  * What MorphPlayerTV remembers between runs, kept in the app's files folder as state.json: resume positions,
- * recent streams, audio choices, and when it last looked for updates.
+ * recent streams, audio choices, the theme and accent colour, and when it last looked for updates.
  *
  * [changes] ticks on every change, so screens showing any of this can redraw.
  */
@@ -37,6 +38,14 @@ class AppState private constructor(private val file: File) {
 
     /** Decodes video on the box's video chip. Off only for files the chip shows wrongly. */
     var hardwareDecoding = true
+        set(value) { field = value; changed() }
+
+    /** A theme's id from Themes.All. */
+    var theme = Themes.DEFAULT_THEME
+        set(value) { field = value; changed() }
+
+    /** The accent colour as "#RRGGBB". */
+    var accent = Themes.DEFAULT_ACCENT
         set(value) { field = value; changed() }
 
     /** Whether to ask GitHub for a newer release once a day. */
@@ -123,6 +132,8 @@ class AppState private constructor(private val file: File) {
             .put("stereoMode", stereoMode)
             .put("passthrough", passthrough)
             .put("hardwareDecoding", hardwareDecoding)
+            .put("theme", theme)
+            .put("accent", accent)
             .put("checkForUpdates", checkForUpdates)
             .put("updateChecked", updateCheckedMs)
             .put("latestVersion", latestVersion ?: JSONObject.NULL)
@@ -163,6 +174,8 @@ class AppState private constructor(private val file: File) {
         stereoMode = json.optInt("stereoMode", 0)
         passthrough = json.optBoolean("passthrough", false)
         hardwareDecoding = json.optBoolean("hardwareDecoding", true)
+        theme = Themes.theme(json.optString("theme")).id
+        accent = Themes.normalizeAccent(json.optString("accent"))
         checkForUpdates = json.optBoolean("checkForUpdates", true)
         updateCheckedMs = json.optLong("updateChecked", 0)
         latestVersion = if (json.isNull("latestVersion")) null else json.optString("latestVersion").ifEmpty { null }

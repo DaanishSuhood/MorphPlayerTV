@@ -6,6 +6,7 @@ import io.github.daanishsuhood.morphplayertv.data.SubtitleFinder
 import io.github.daanishsuhood.morphplayertv.data.formatTime
 import io.github.daanishsuhood.morphplayertv.net.LinkServer
 import io.github.daanishsuhood.morphplayertv.net.Updates
+import io.github.daanishsuhood.morphplayertv.ui.Themes
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -137,5 +138,41 @@ class SmallThingsTest {
         assertFalse(LinkServer.isStreamAddress("javascript:alert(1)"))
         assertFalse(LinkServer.isStreamAddress("https://"))
         assertFalse(LinkServer.isStreamAddress("http://a b"))
+    }
+}
+
+class ThemesTest {
+    @Test
+    fun accentsThatStandOutAreLeftAlone() {
+        val orange = Themes.parse("#FF8800")!!
+        assertEquals(orange, Themes.readable(orange, 0x101010, 0x262626))
+    }
+
+    @Test
+    fun accentsThatDontAreMovedJustEnough() {
+        // Navy on the dark theme is lightened, gold on the light theme darkened, until each reaches 3:1.
+        val navy = Themes.readable(0x000080, 0x101010, 0x262626)
+        assertTrue(Themes.contrast(navy, 0x262626) >= 3.0)
+        assertTrue(Themes.luminance(navy) > Themes.luminance(0x000080))
+        val gold = Themes.readable(Themes.parse("#E6B422")!!, 0xF3F3F3, 0xFFFFFF)
+        assertTrue(Themes.contrast(gold, 0xFFFFFF) >= 3.0)
+        assertTrue(Themes.luminance(gold) < Themes.luminance(0xE6B422))
+    }
+
+    @Test
+    fun savedChoicesAreCheckedOnLoad() {
+        assertEquals("dark", Themes.theme("a theme from a newer version").id)
+        assertEquals("plum", Themes.theme("plum").id)
+        assertEquals("#1DB8A6", Themes.normalizeAccent("#1db8a6"))
+        assertEquals(Themes.DEFAULT_ACCENT, Themes.normalizeAccent("orange"))
+        assertEquals(Themes.DEFAULT_ACCENT, Themes.normalizeAccent(null))
+        assertEquals("Teal", Themes.accentName("#1db8a6"))
+        assertEquals(null, Themes.accentName("#123456"))
+    }
+
+    @Test
+    fun textOnTheAccentIsWhicheverReadsBetter() {
+        assertEquals(0x000000, Themes.inkOn(0xFF8800))
+        assertEquals(0xFFFFFF, Themes.inkOn(0x3B2A80))
     }
 }

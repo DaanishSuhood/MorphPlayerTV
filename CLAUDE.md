@@ -28,6 +28,11 @@ for TV (`androidx.tv:tv-material`), LibVLC for Android (`org.videolan.android:li
   (`PlayerUi.videoAspect`: the file's video track first, the video output second). VideoHelper sizes the surface
   from what the decoder reports, which on Amlogic boxes (the Xiaomi test box) zoomed films and lost their black
   bars, as in vlc-android issue 2423. Logcat tag `MorphPlayerTV` logs both sizes.
+- Themes and accents mirror desktop `Themes.cs` (same ids, colours, accent list, 3:1 `readable` rule); the TV
+  adds `screen`/`raised` per theme for its menu screens. No "Match Windows"/"Windows accent": TV boxes have no
+  light mode or system accent. Screens read colours through `LocalPalette` (`Accent`, `Fg`, …); the player uses
+  `OverVideoTheme`, always light on dark. Give `RadioButton`/`Switch` explicit colours (`MorphRadio`,
+  `MorphSwitch`): their defaults are cached on the colour scheme and keep the old accent after a change.
 - Storage: media permissions show only video/audio; subtitle files need `MANAGE_EXTERNAL_STORAGE`, which many
   TV builds can only grant via adb (`Storage.adbGrantCommand`).
 - tv-material components (`Surface`, `ListItem`, `Button`, `IconButton`) for anything focusable; foundation

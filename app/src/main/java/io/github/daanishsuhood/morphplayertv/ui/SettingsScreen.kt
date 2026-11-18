@@ -2,7 +2,10 @@ package io.github.daanishsuhood.morphplayertv.ui
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -17,7 +20,11 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
@@ -28,8 +35,6 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.tv.material3.Icon
 import androidx.tv.material3.ListItem
 import androidx.tv.material3.ListItemDefaults
-import androidx.tv.material3.RadioButton
-import androidx.tv.material3.Switch
 import androidx.tv.material3.Text
 import io.github.daanishsuhood.morphplayertv.MorphApp
 import io.github.daanishsuhood.morphplayertv.R
@@ -51,6 +56,9 @@ fun SettingsScreen() {
     val status by Updates.status.collectAsState()
     var access by remember { mutableStateOf(Storage.access(context)) }
     var showStereo by remember { mutableStateOf(false) }
+    var showThemes by remember { mutableStateOf(false) }
+    var showAccents by remember { mutableStateOf(false) }
+    val linkAddress by app.links.address.collectAsState()
     var showAdb by remember { mutableStateOf(false) }
     val askForMedia = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         access = Storage.access(context)
@@ -69,6 +77,9 @@ fun SettingsScreen() {
     val stereoMode = stateVersion.let { state.stereoMode }
     val hardwareDecoding = stateVersion.let { state.hardwareDecoding }
     val checkForUpdates = stateVersion.let { state.checkForUpdates }
+    val themeId = stateVersion.let { state.theme }
+    val accent = stateVersion.let { state.accent }
+    val accentName = Themes.accentName(accent)
 
     Column(Modifier.fillMaxSize().padding(ScreenPadding)) {
         ScreenTitle("Settings")
@@ -131,7 +142,7 @@ fun SettingsScreen() {
                         onClick = { app.player.setStereoMode(mode.value) },
                         headlineContent = { Text(mode.name) },
                         supportingContent = mode.description?.let { { Text(it, fontSize = 12.sp) } },
-                        leadingContent = { RadioButton(selected = stereoMode == mode.value, onClick = null) },
+                        leadingContent = { MorphRadio(stereoMode == mode.value) },
                         modifier = Modifier.padding(start = 32.dp),
                     )
                 }
@@ -144,6 +155,76 @@ fun SettingsScreen() {
                     checked = hardwareDecoding,
                     onClick = { app.player.setHardwareDecoding(!hardwareDecoding) },
                 )
+            }
+
+            item {
+                SettingRow(
+                    title = "Theme",
+                    detail = Themes.theme(themeId).name,
+                    icon = R.drawable.ic_palette,
+                    onClick = { showThemes = !showThemes },
+                )
+            }
+            if (showThemes) {
+                items(Themes.All, key = { "theme${it.id}" }) { theme ->
+                    ListItem(
+                        selected = false,
+                        onClick = {
+                            state.theme = theme.id
+                            state.save()
+                        },
+                        headlineContent = { Text(theme.name) },
+                        supportingContent = if (theme.id == "light") {
+                            { Text("The player stays dark, so the picture is framed in black", fontSize = 12.sp) }
+                        } else null,
+                        leadingContent = { MorphRadio(themeId == theme.id) },
+                        trailingContent = { Swatch(Color(0xFF000000.toInt() or theme.raised), Color(0xFF000000.toInt() or theme.screen)) },
+                        modifier = Modifier.padding(start = 32.dp),
+                    )
+                }
+            }
+            item {
+                SettingRow(
+                    title = "Accent colour",
+                    detail = (accentName ?: "Custom ($accent)") +
+                        ": the seek bar, progress bars, icons and the focused tile's outline",
+                    icon = R.drawable.ic_palette,
+                    onClick = { showAccents = !showAccents },
+                )
+            }
+            if (showAccents) {
+                items(Themes.Accents, key = { "accent${it.second}" }) { (name, hex) ->
+                    ListItem(
+                        selected = false,
+                        onClick = {
+                            state.accent = hex
+                            state.save()
+                        },
+                        headlineContent = { Text(name) },
+                        leadingContent = { MorphRadio(accent.equals(hex, ignoreCase = true)) },
+                        trailingContent = { Swatch(Color(0xFF000000.toInt() or Themes.parse(hex)!!)) },
+                        modifier = Modifier.padding(start = 32.dp),
+                    )
+                }
+                item(key = "accentCustom") {
+                    ListItem(
+                        selected = false,
+                        onClick = {},
+                        headlineContent = { Text(if (accentName == null) "Custom ($accent)" else "Custom…") },
+                        supportingContent = {
+                            Text(
+                                linkAddress?.let { "Pick any colour on a phone or PC: open $it" }
+                                    ?: "Pick any colour on a phone or PC, from the page at the address on the home screen. Connect the box to your network first.",
+                                fontSize = 12.sp,
+                            )
+                        },
+                        leadingContent = { MorphRadio(accentName == null) },
+                        trailingContent = if (accentName == null) {
+                            { Swatch(Color(0xFF000000.toInt() or (Themes.parse(accent) ?: 0))) }
+                        } else null,
+                        modifier = Modifier.padding(start = 32.dp),
+                    )
+                }
             }
 
             item {
@@ -195,6 +276,17 @@ fun SettingsScreen() {
     }
 }
 
+/** A round sample of a colour; with [inner], a ring of [color] around it, for a theme's tiles on its background. */
+@Composable
+private fun Swatch(color: Color, inner: Color? = null) {
+    Box(
+        Modifier.size(24.dp).clip(CircleShape).background(color).border(1.dp, Color(0x40808080), CircleShape),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (inner != null) Box(Modifier.size(12.dp).clip(CircleShape).background(inner))
+    }
+}
+
 @Composable
 private fun SettingRow(
     title: String,
@@ -210,7 +302,7 @@ private fun SettingRow(
         headlineContent = { Text(title) },
         supportingContent = { Text(detail, fontSize = 12.sp) },
         leadingContent = { Icon(painterResource(icon), null, tint = Accent, modifier = Modifier.size(ListItemDefaults.IconSize)) },
-        trailingContent = checked?.let { { Switch(checked = it, onCheckedChange = null) } },
+        trailingContent = checked?.let { { MorphSwitch(it) } },
         modifier = modifier,
     )
 }

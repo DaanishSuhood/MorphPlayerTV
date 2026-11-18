@@ -1,5 +1,6 @@
 package io.github.daanishsuhood.morphplayertv.net
 
+import io.github.daanishsuhood.morphplayertv.ui.Themes
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -24,9 +25,19 @@ import java.net.URLDecoder
  * A small web page on the box, at http://<box address>:8080, where a phone or PC can paste a stream link to play
  * on the TV: much easier than typing one with the remote. It runs while MorphPlayerTV is open.
  *
- * Anyone on the same network can reach it, so it only ever accepts a stream address to play: never a local file.
+ * It also sets a custom accent colour, since a phone's colour picker is far easier than one worked by a remote.
+ *
+ * Anyone on the same network can reach it, so it only ever accepts a stream address to play, never a local file,
+ * and a colour.
+ *
+ * @param accent the accent colour in use, "#RRGGBB", for the page's own colour and its picker.
+ * @param onAccent called on the main thread with a colour chosen on the page.
  */
-class LinkServer(private val scope: CoroutineScope) {
+class LinkServer(
+    private val scope: CoroutineScope,
+    private val accent: () -> String,
+    private val onAccent: (String) -> Unit,
+) {
     private val _address = MutableStateFlow<String?>(null)
 
     /** The page's address, such as "http://192.168.1.20:8080", or null when it isn't running or there's no network. */
@@ -92,6 +103,7 @@ class LinkServer(private val scope: CoroutineScope) {
                         val message = when {
                             path.contains("sent=1") -> "Sent to your TV."
                             path.contains("bad=1") -> "That doesn't look like a stream address. It should start with http://, https://, rtsp:// or similar."
+                            path.contains("colour=1") -> "Accent colour set on your TV."
                             else -> null
                         }
                         respond(out, "200 OK", page(message))
@@ -105,6 +117,18 @@ class LinkServer(private val scope: CoroutineScope) {
                             redirect(out, "/?sent=1")
                         } else {
                             redirect(out, "/?bad=1")
+                        }
+                    }
+                    method == "POST" && path == "/accent" -> {
+                        if (contentLength !in 0..MAX_BODY) return respond(out, "413 Payload Too Large", page(null))
+                        val body = String(readExactly(input, contentLength), Charsets.UTF_8)
+                        val colour = Themes.parse(formValue(body, "accent")?.trim())
+                        if (colour != null) {
+                            val hex = Themes.toHex(colour)
+                            scope.launch(Dispatchers.Main) { onAccent(hex) }
+                            redirect(out, "/?colour=1")
+                        } else {
+                            redirect(out, "/")
                         }
                     }
                     else -> respond(out, "404 Not Found", page("Nothing here."))
@@ -129,17 +153,26 @@ class LinkServer(private val scope: CoroutineScope) {
         out.flush()
     }
 
-    private fun page(message: String?): String = """
+    private fun page(message: String?): String {
+        // The page is always dark; its accent is the TV's, made readable on it as the TV's own screens do.
+        val chosen = Themes.normalizeAccent(accent())
+        val shown = Themes.readable(Themes.parse(chosen)!!, 0x141414, 0x1C1C1C)
+        val pageAccent = Themes.toHex(shown)
+        val onAccent = Themes.toHex(Themes.inkOn(shown))
+        return """
         <!doctype html>
         <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
         <title>MorphPlayerTV</title>
         <style>
           body{margin:0;background:#141414;color:#e6e6e6;font:16px/1.5 system-ui,sans-serif;padding:24px}
           main{max-width:560px;margin:0 auto}
-          h1{font-size:22px;margin:0 0 4px} h1 span{color:#ff8800}
+          h1{font-size:22px;margin:0 0 4px} h1 span{color:$pageAccent}
+          h2{font-size:17px;margin:32px 0 4px}
           p{color:#9a9a9a;margin:0 0 20px}
           input{width:100%;box-sizing:border-box;padding:14px;font-size:16px;border-radius:10px;border:1px solid #444;background:#1c1c1c;color:#e6e6e6}
-          button{margin-top:12px;width:100%;padding:14px;font-size:16px;font-weight:600;border:0;border-radius:10px;background:#ff8800;color:#000}
+          button{margin-top:12px;width:100%;padding:14px;font-size:16px;font-weight:600;border:0;border-radius:10px;background:$pageAccent;color:$onAccent}
+          .colour{display:flex;gap:12px;align-items:center}
+          .colour input{width:64px;height:48px;padding:2px;flex:none} .colour button{margin-top:0}
           .msg{margin-top:16px;color:#e6e6e6;background:#2a2a2a;border-radius:10px;padding:12px}
         </style></head>
         <body><main>
@@ -151,8 +184,16 @@ class LinkServer(private val scope: CoroutineScope) {
             <button type="submit">Play on TV</button>
           </form>
           ${if (message != null) "<div class=\"msg\">${escape(message)}</div>" else ""}
+          <h2>Accent colour</h2>
+          <p>Pick any colour for the seek bar, icons and highlights on the TV. The named ones are in the TV's
+          Settings.</p>
+          <form method="post" action="/accent" class="colour">
+            <input name="accent" type="color" value="$chosen" aria-label="Accent colour">
+            <button type="submit">Set on TV</button>
+          </form>
         </main></body></html>
     """.trimIndent()
+    }
 
     companion object {
         private val PORTS = 8080..8089

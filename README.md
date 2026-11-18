@@ -6,9 +6,10 @@ the playback engine behind VLC.
 
 Because LibVLC does the decoding, it plays practically anything VLC plays: MKV, MP4, AVI, WebM, FLAC, MP3,
 Opus, HLS and RTSP streams and more, using the box's video chip for 4K and HEVC. Around that engine it puts a
-dark, remote-friendly interface: browse a USB drive, pick a file, and its folder becomes the playlist.
+remote-friendly interface, in a choice of themes and accent colours: browse a USB drive, pick a file, and its
+folder becomes the playlist.
 
-Last updated: 4 November 2026
+Last updated: 18 November 2026
 
 ---
 
@@ -93,7 +94,8 @@ Streams you open are listed for next time; hold OK on one to remove it.
 
 Typing addresses with a remote is slow, so the box also serves a small page: the home screen shows its address
 (such as `http://192.168.1.20:8080`) and a QR code. Open it on a phone or PC on the same network, paste a link,
-and it plays on the TV. The page runs only while MorphPlayerTV is open, and only accepts stream addresses.
+and it plays on the TV. The same page has a colour picker for a custom accent colour. It runs only while
+MorphPlayerTV is open, and only accepts stream addresses and a colour.
 
 ---
 
@@ -105,6 +107,8 @@ and it plays on the TV. The page runs only while MorphPlayerTV is open, and only
 | **Audio passthrough** | Sends Dolby and DTS sound untouched over HDMI, for a soundbar or AV receiver to decode |
 | **Stereo mode** | Original, Stereo, Mono, Left or Right only, Reverse stereo, Headphones (a binaural mix of 5.1 and 7.1) |
 | **Hardware decoding** | On by default. Turn off only for a file that shows a green or broken picture |
+| **Theme** | **Dark** (the default), **Black**, **Midnight**, **Forest**, **Plum** or **Light**, as in desktop MorphPlayer. The player stays light on dark over the video in every theme |
+| **Accent colour** | The colour of the seek bar, progress bars, icons and focus outlines: **Orange** (the default), **Red**, **Pink**, **Purple**, **Blue**, **Teal**, **Green** or **Gold**, or any colour from the phone page. One that would be hard to see is lightened or darkened just enough to stand out |
 | **Check for updates automatically** | Once a day, asks GitHub for a newer release |
 
 ---
@@ -159,6 +163,7 @@ keyPassword=…
 | `ui/HomeScreen.kt` | Drives, Continue watching, streams, the phone page's address |
 | `ui/BrowserScreen.kt` | Folder browsing; a folder's media becomes the playlist |
 | `ui/StreamsScreen.kt`, `ui/SettingsScreen.kt` | Opening streams; settings |
+| `ui/Themes.kt`, `ui/Theme.kt` | The themes and accent colours (ported from desktop MorphPlayer), and the palette the screens draw with |
 | `data/SubtitleFinder.kt` | Finds a video's subtitle files and names them by language (ported from desktop MorphPlayer) |
 | `data/Storage.kt` | USB drives and storage permissions |
 | `data/Playlists.kt` | Reads M3U and PLS playlists |

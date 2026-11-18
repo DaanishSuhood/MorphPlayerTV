@@ -14,7 +14,12 @@ class MorphApp : Application() {
     lateinit var state: AppState
         private set
     val player: PlayerController by lazy { PlayerController(this, state, scope) }
-    val links: LinkServer by lazy { LinkServer(scope) }
+    val links: LinkServer by lazy {
+        LinkServer(scope, accent = { state.accent }, onAccent = { hex ->
+            state.accent = hex
+            state.save()
+        })
+    }
 
     override fun onCreate() {
         super.onCreate()

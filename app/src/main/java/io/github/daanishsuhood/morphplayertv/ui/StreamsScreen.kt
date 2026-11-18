@@ -95,7 +95,7 @@ fun StreamsScreen(nav: Navigator) {
                     Box(
                         Modifier
                             .fillMaxWidth()
-                            .border(BorderStroke(2.dp, if (fieldFocused) Accent else Color(0xFF444444)), RoundedCornerShape(10.dp))
+                            .border(BorderStroke(2.dp, if (fieldFocused) Accent else LocalPalette.current.track), RoundedCornerShape(10.dp))
                             .padding(horizontal = 14.dp, vertical = 12.dp),
                     ) {
                         if (address.isEmpty()) Text("https://…   (press OK to type)", color = FgDim, fontSize = 18.sp)

@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -143,7 +142,7 @@ fun HomeScreen(nav: Navigator) {
             item {
                 Column {
                     SectionTitle("Drives")
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    TileRow {
                         items(drives, key = { it.root.path }) { drive ->
                             Tile(
                                 icon = R.drawable.ic_drive,
@@ -173,7 +172,7 @@ fun HomeScreen(nav: Navigator) {
             item {
                 Column {
                     SectionTitle("Continue watching")
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    TileRow {
                         items(continueWatching, key = { it.first }) { (path, point) ->
                             val file = File(path)
                             Tile(
@@ -201,7 +200,7 @@ fun HomeScreen(nav: Navigator) {
         item {
             Column {
                 SectionTitle("Streams")
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                TileRow {
                     item {
                         Tile(icon = R.drawable.ic_add, title = "Open a stream", subtitle = "Type or paste an address", onClick = { nav.push(Screen.Streams) })
                     }

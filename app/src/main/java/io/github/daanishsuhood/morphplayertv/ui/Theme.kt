@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -29,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -227,6 +230,29 @@ fun ScreenTitle(title: String, subtitle: String? = null) {
 @Composable
 fun SectionTitle(text: String) {
     Text(text, fontSize = 18.sp, fontWeight = FontWeight.Medium, color = FgDim, modifier = Modifier.padding(bottom = 10.dp))
+}
+
+/** Room beside a row of tiles for a focused one, which grows by 6% and has an outline. */
+private val TileOverflow = 12.dp
+
+/**
+ * A scrolling row of [Tile]s. A lazy row clips what's drawn outside it along the row, which cut the sides off a
+ * focused tile, so this one is wider than its slot by [TileOverflow] each side, with the tiles still lined up
+ * under the section title.
+ */
+@Composable
+fun TileRow(content: LazyListScope.() -> Unit) {
+    LazyRow(
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        contentPadding = PaddingValues(horizontal = TileOverflow),
+        modifier = Modifier.layout { measurable, constraints ->
+            val extra = TileOverflow.roundToPx()
+            val wider = if (constraints.hasBoundedWidth) constraints.copy(maxWidth = constraints.maxWidth + 2 * extra) else constraints
+            val placeable = measurable.measure(wider)
+            layout((placeable.width - 2 * extra).coerceAtLeast(0), placeable.height) { placeable.place(-extra, 0) }
+        },
+        content = content,
+    )
 }
 
 /** A card on the home screen: an icon, a title and a line under it, with an optional progress bar. */

@@ -267,7 +267,7 @@ fun SettingsScreen() {
             item {
                 SettingRow(
                     title = "About MorphPlayerTV ${Updates.currentVersion}",
-                    detail = "MIT licence · github.com/DaanishSuhood/MorphPlayerTV. Plays with LibVLC (LGPL 2.1, videolan.org). QR codes by ZXing (Apache 2.0).",
+                    detail = "MIT licence · github.com/DaanishSuhood/MorphPlayerTV. Uses LibVLC (LGPL 2.1), ZXing, AndroidX and Kotlin (Apache 2.0).",
                     icon = R.drawable.ic_play,
                     onClick = {},
                 )

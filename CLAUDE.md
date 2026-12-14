@@ -15,8 +15,11 @@ for TV (`androidx.tv:tv-material`), LibVLC for Android (`org.videolan.android:li
 ## Decisions to keep
 
 - **MIT licence: no GPL dependencies.** That is why there is no YouTube/yt-dlp/NewPipeExtractor support.
-  `THIRD-PARTY-NOTICES.md` (with the full LGPL and Apache texts) isn't in the APK, so every release attaches it.
-  Keep it and the About line in Settings in step with the dependencies.
+  `THIRD-PARTY-NOTICES.md` (with the full LGPL and Apache texts) and `LICENSE` stay at the repo root; the
+  `copyLicences` task in `app/build.gradle.kts` copies them into the APK's assets, and Settings → Open-source
+  licences (`LicencesScreen`, parsed by `data/Notices.kt`) shows them. Releases still attach the notices for the
+  download page. Keep them and the About line in Settings in step with the dependencies. `Notices` only handles the
+  Markdown those files use: check the screen after changing their layout.
 - Separate repo from desktop MorphPlayer: its updater reads "latest release" of its own repo.
 - Sideloaded only (no Play Store). Self-update downloads the release APK and refuses it unless the release's
   `SHA256SUMS.txt` lists its hash. All releases must use the same signing key (`keystore.properties`, git-ignored).
@@ -38,7 +41,8 @@ for TV (`androidx.tv:tv-material`), LibVLC for Android (`org.videolan.android:li
 - Storage: media permissions show only video/audio; subtitle files need `MANAGE_EXTERNAL_STORAGE`, which many
   TV builds can only grant via adb (`Storage.adbGrantCommand`).
 - tv-material components (`Surface`, `ListItem`, `Button`, `IconButton`) for anything focusable; foundation
-  `LazyColumn`/`LazyRow` for lists. Every screen sets initial focus explicitly.
+  `LazyColumn`/`LazyRow` for lists. Every screen sets initial focus explicitly. The exception is `LicencesScreen`:
+  it has nothing to focus, so its `LazyColumn` takes focus itself and scrolls on Up/Down.
 
 ## Style
 

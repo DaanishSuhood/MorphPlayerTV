@@ -37,7 +37,9 @@ import androidx.tv.material3.ListItem
 import androidx.tv.material3.ListItemDefaults
 import androidx.tv.material3.Text
 import io.github.daanishsuhood.morphplayertv.MorphApp
+import io.github.daanishsuhood.morphplayertv.Navigator
 import io.github.daanishsuhood.morphplayertv.R
+import io.github.daanishsuhood.morphplayertv.Screen
 import io.github.daanishsuhood.morphplayertv.data.Storage
 import io.github.daanishsuhood.morphplayertv.data.StorageAccess
 import io.github.daanishsuhood.morphplayertv.net.Updates
@@ -46,7 +48,7 @@ import kotlinx.coroutines.android.awaitFrame
 import kotlinx.coroutines.launch
 
 @Composable
-fun SettingsScreen() {
+fun SettingsScreen(nav: Navigator) {
     val context = LocalContext.current
     val app = MorphApp.instance
     val state = app.state
@@ -270,6 +272,14 @@ fun SettingsScreen() {
                     detail = "MIT licence · github.com/DaanishSuhood/MorphPlayerTV. Uses LibVLC (LGPL 2.1), ZXing, AndroidX and Kotlin (Apache 2.0).",
                     icon = R.drawable.ic_play,
                     onClick = {},
+                )
+            }
+            item {
+                SettingRow(
+                    title = "Open-source licences",
+                    detail = "MorphPlayerTV's MIT licence, and the licences of LibVLC and the other libraries it uses",
+                    icon = R.drawable.ic_play,
+                    onClick = { nav.push(Screen.Licences) },
                 )
             }
         }

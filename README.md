@@ -110,6 +110,7 @@ MorphPlayerTV is open, and only accepts stream addresses and a colour.
 | **Theme** | **Dark** (the default), **Black**, **Midnight**, **Forest**, **Plum** or **Light**, as in desktop MorphPlayer. The player stays light on dark over the video in every theme |
 | **Accent colour** | The colour of the seek bar, progress bars, icons and focus outlines: **Orange** (the default), **Red**, **Pink**, **Purple**, **Blue**, **Teal**, **Green** or **Gold**, or any colour from the phone page. One that would be hard to see is lightened or darkened just enough to stand out |
 | **Check for updates automatically** | Once a day, asks GitHub for a newer release |
+| **Open-source licences** | MorphPlayerTV's MIT licence, and the licences of LibVLC and the other libraries it uses |
 
 ---
 
@@ -163,6 +164,7 @@ keyPassword=…
 | `ui/HomeScreen.kt` | Drives, Continue watching, streams, the phone page's address |
 | `ui/BrowserScreen.kt` | Folder browsing; a folder's media becomes the playlist |
 | `ui/StreamsScreen.kt`, `ui/SettingsScreen.kt` | Opening streams; settings |
+| `ui/LicencesScreen.kt`, `data/Notices.kt` | The licences screen; reads the licence files the build copies into the APK |
 | `ui/Themes.kt`, `ui/Theme.kt` | The themes and accent colours (ported from desktop MorphPlayer), and the palette the screens draw with |
 | `data/SubtitleFinder.kt` | Finds a video's subtitle files and names them by language (ported from desktop MorphPlayer) |
 | `data/Storage.kt` | USB drives and storage permissions |
@@ -188,4 +190,4 @@ keyPassword=…
 ## Licence
 
 MIT; see [LICENSE](LICENSE). LibVLC and the other libraries are under their own licences; see
-[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). The app carries both and shows them under **Settings → Open-source licences**.

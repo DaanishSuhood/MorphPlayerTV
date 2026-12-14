@@ -17,6 +17,7 @@ import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import io.github.daanishsuhood.morphplayertv.net.Updates
 import io.github.daanishsuhood.morphplayertv.ui.BrowserScreen
 import io.github.daanishsuhood.morphplayertv.ui.HomeScreen
+import io.github.daanishsuhood.morphplayertv.ui.LicencesScreen
 import io.github.daanishsuhood.morphplayertv.ui.MorphTheme
 import io.github.daanishsuhood.morphplayertv.ui.PlayerScreen
 import io.github.daanishsuhood.morphplayertv.ui.SettingsScreen
@@ -77,6 +78,7 @@ sealed interface Screen {
     data class Browser(val path: String, val title: String) : Screen { override val key = "browser:$path" }
     data object Streams : Screen { override val key = "streams" }
     data object Settings : Screen { override val key = "settings" }
+    data object Licences : Screen { override val key = "licences" }
     data object Player : Screen { override val key = "player" }
 }
 
@@ -137,7 +139,8 @@ private fun AppRoot(viewRequest: MutableStateFlow<Intent?>) {
             Screen.Home -> HomeScreen(nav)
             is Screen.Browser -> BrowserScreen(File(screen.path), screen.title, nav)
             Screen.Streams -> StreamsScreen(nav)
-            Screen.Settings -> SettingsScreen()
+            Screen.Settings -> SettingsScreen(nav)
+            Screen.Licences -> LicencesScreen()
             Screen.Player -> PlayerScreen(onExit = { nav.pop() })
         }
     }
